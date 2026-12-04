@@ -24,6 +24,19 @@ def fetch(fid):
                 return ""
             time.sleep(2 * (attempt + 1))
 
+def fetch_text(fid):
+    url = f"https://drive.google.com/uc?export=download&id={fid}"
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read().decode("utf-8", "replace")
+        except Exception as e:
+            if attempt == 3:
+                print(f"  ! lỗi tải {fid}: {e}", file=sys.stderr)
+                return ""
+            time.sleep(2 * (attempt + 1))
+
 def natkey(s):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
@@ -41,6 +54,9 @@ def crawl(fid, name, pool):
             folders.append((eid, title))
         else:
             files.append({"id": eid, "name": title, "mime": mm.group(1) if mm else ""})
+    for f in files:
+        if f["mime"] == "text/html":   # bài đọc: lấy nội dung để hiển thị trực tiếp
+            f["html"] = fetch_text(f["id"])
     print(f"  {name}: {len(folders)} thư mục, {len(files)} file")
     children = list(pool.map(lambda f: crawl(f[0], f[1], pool), folders)) if folders else []
     return {

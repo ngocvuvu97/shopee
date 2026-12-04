@@ -44,6 +44,7 @@
   @media (max-width: 860px) { .player { position: static; } }
   .frame { position: relative; aspect-ratio: 16/9; background: #000; }
   .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .frame.doc { aspect-ratio: auto; height: min(78vh, 900px); background: #fff; }
   .player-info { padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
   .player-info h2 { font-size: 16px; margin: 0; flex: 1 1 260px; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -95,7 +96,7 @@
 
   <div class="layout" id="layout">
     <section class="player" id="player">
-      <div class="frame"><iframe id="frame" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+      <div class="frame" id="frame-box"></div>
       <div class="player-info">
         <h2 id="now-title"></h2>
         <div class="btns">
@@ -150,7 +151,7 @@ function render() {
         <div class="chev">›</div>
       </div>
       <div class="lessons">${shown.map(f => {
-        const [ic, label] = kind(f.mime);
+        const [ic, label] = f.html && !/trắc nghiệm|quiz/i.test(f.name) ? ['📖', 'Bài đọc'] : kind(f.mime);
         return `<div class="lesson ${done.has(f.id) ? 'done' : ''} ${current && current.id === f.id ? 'active' : ''}" data-id="${f.id}">
           <span class="check">✓</span><span class="ic">${ic}</span>
           <span class="nm">${esc(lessonName(f.name))}</span><span class="tag">${label}</span></div>`;
@@ -168,7 +169,25 @@ function play(id) {
   if (!f) return;
   current = f;
   document.getElementById('layout').classList.add('playing');
-  document.getElementById('frame').src = `https://drive.google.com/file/d/${f.id}/preview`;
+  // Tạo iframe mới mỗi lần để sandbox áp dụng đúng
+  const box = document.getElementById('frame-box');
+  const frame = document.createElement('iframe');
+  if (f.html) {
+    // Bài đọc / trắc nghiệm: chạy cách ly, không truy cập được trang chính
+    frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox');
+    const isFullPage = /<html[\s>]/i.test(f.html);
+    frame.srcdoc = isFullPage ? f.html
+      : `<!DOCTYPE html><meta charset="utf-8"><base target="_blank"><style>
+          body{font-family:system-ui,sans-serif;line-height:1.65;max-width:720px;margin:0 auto;padding:28px 22px;color:#1d1d1f;background:#fff}
+          a{color:#ee4d2d}img{max-width:100%;height:auto}</style>${f.html}`;
+    box.classList.add('doc');
+  } else {
+    frame.src = `https://drive.google.com/file/d/${f.id}/preview`;
+    frame.allow = 'autoplay; fullscreen';
+    frame.allowFullscreen = true;
+    box.classList.remove('doc');
+  }
+  box.replaceChildren(frame);
   document.getElementById('now-title').textContent = lessonName(f.name);
   document.getElementById('open-drive').href = `https://drive.google.com/file/d/${f.id}/view`;
   updateDoneBtn();
