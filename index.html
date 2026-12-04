@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khóa học bán hàng Shopee</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f6f3; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e7e5e0;
+    --accent: #ee4d2d; --accent-soft: #fdece8; --done: #1f9d55; --hover: #f2f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212; --card: #1c1c1e; --text: #ececec; --muted: #9a9aa0; --line: #2c2c2e;
+      --accent: #ff6a4d; --accent-soft: #3a211b; --done: #3ccf7f; --hover: #26262a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121212; --card: #1c1c1e; --text: #ececec; --muted: #9a9aa0; --line: #2c2c2e;
+    --accent: #ff6a4d; --accent-soft: #3a211b; --done: #3ccf7f; --hover: #26262a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Be Vietnam Pro", system-ui, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 16px 60px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  h1 { font-size: clamp(22px, 4vw, 32px); margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .progress { min-width: 220px; }
+  .progress-bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .progress-bar i { display: block; height: 100%; background: var(--done); width: 0; transition: width .3s; }
+
+  .search { width: 100%; padding: 12px 14px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); margin-bottom: 20px; }
+  .search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+  .layout { display: grid; grid-template-columns: 1fr; gap: 20px; }
+  .layout.playing { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 860px) { .layout.playing { grid-template-columns: 1fr; } }
+
+  .player { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; position: sticky; top: 16px; }
+  .layout.playing .player { display: block; }
+  @media (max-width: 860px) { .player { position: static; } }
+  .frame { position: relative; aspect-ratio: 16/9; background: #000; }
+  .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .player-info { padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .player-info h2 { font-size: 16px; margin: 0; flex: 1 1 260px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, .btn { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; text-decoration: none; }
+  button:hover, .btn:hover { background: var(--hover); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent); opacity: .9; }
+
+  .chapter { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
+  .ch-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; user-select: none; }
+  .ch-head:hover { background: var(--hover); }
+  .ch-num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+  .ch-title { flex: 1; min-width: 0; font-weight: 600; }
+  .ch-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .chev { color: var(--muted); transition: transform .2s; }
+  .chapter.open .chev { transform: rotate(90deg); }
+  .lessons { display: none; border-top: 1px solid var(--line); }
+  .chapter.open .lessons { display: block; }
+
+  .lesson { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .lesson:last-child { border-bottom: none; }
+  .lesson:hover { background: var(--hover); }
+  .lesson.active { background: var(--accent-soft); }
+  .lesson .ic { width: 22px; text-align: center; flex-shrink: 0; }
+  .lesson .nm { flex: 1; min-width: 0; font-size: 14px; }
+  .lesson.done .nm { color: var(--muted); }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--hover); color: var(--muted); white-space: nowrap; }
+  .check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); flex-shrink: 0; display: grid; place-items: center; font-size: 12px; color: #fff; }
+  .lesson.done .check { background: var(--done); border-color: var(--done); }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+  footer { margin-top: 30px; font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Khóa học bán hàng Shopee</h1>
+      <div class="sub" id="summary">Đang tải…</div>
+    </div>
+    <div class="progress">
+      <div class="sub" id="progress-text">Đã học 0/0</div>
+      <div class="progress-bar"><i id="progress-fill"></i></div>
+    </div>
+  </header>
+
+  <input class="search" id="q" type="search" placeholder="Tìm bài học…" autocomplete="off">
+
+  <div class="layout" id="layout">
+    <section class="player" id="player">
+      <div class="frame"><iframe id="frame" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+      <div class="player-info">
+        <h2 id="now-title"></h2>
+        <div class="btns">
+          <button id="prev">← Trước</button>
+          <button id="toggle-done">✓ Đã học</button>
+          <a class="btn" id="open-drive" target="_blank" rel="noopener">Mở trên Drive</a>
+          <button class="btn-primary" id="next">Tiếp →</button>
+        </div>
+      </div>
+    </section>
+    <main id="chapters"></main>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const STORE_KEY = 'course-done-v1';
+let data, flat = [], current = null, done = new Set();
+
+try { done = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]')); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify([...done])); } catch (e) {} };
+
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const kind = m => m.startsWith('video') ? ['🎬', 'Video'] : m.includes('html') ? ['📝', 'Trắc nghiệm']
+  : m.includes('pdf') ? ['📕', 'PDF'] : m.includes('word') ? ['📄', 'Tài liệu'] : m.startsWith('image') ? ['🖼️', 'Ảnh'] : ['📎', 'File'];
+const cleanName = n => n.replace(/\.(mp4|html|docx?|pdf|pptx?|xlsx?)$/i, '');
+const chapterNum = (n, i) => (n.match(/^\d+/) || [String(i + 1).padStart(2, '0')])[0];
+const chapterTitle = n => n.replace(/^\d+\s*[-.]?\s*/, '');
+const lessonName = n => cleanName(n);
+
+// Gom tất cả file thành danh sách phẳng theo thứ tự chương
+function flatten(node, chapter) {
+  node.files.forEach(f => flat.push({ ...f, chapter }));
+  node.folders.forEach(sub => flatten(sub, chapter ?? sub.name));
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const chapters = data.folders.length ? data.folders : [data];
+  const html = chapters.map((ch, i) => {
+    const items = flat.filter(f => (f.chapter ?? data.name) === ch.name);
+    const shown = q ? items.filter(f => f.name.toLowerCase().includes(q)) : items;
+    if (q && !shown.length) return '';
+    const doneCount = items.filter(f => done.has(f.id)).length;
+    const open = q || (current && current.chapter === ch.name) || (!current && i === 0);
+    return `<div class="chapter ${open ? 'open' : ''}">
+      <div class="ch-head" onclick="this.parentNode.classList.toggle('open')">
+        <div class="ch-num">${esc(chapterNum(ch.name, i))}</div>
+        <div class="ch-title">${esc(chapterTitle(ch.name) || ch.name)}</div>
+        <div class="ch-meta">${doneCount}/${items.length}</div>
+        <div class="chev">›</div>
+      </div>
+      <div class="lessons">${shown.map(f => {
+        const [ic, label] = kind(f.mime);
+        return `<div class="lesson ${done.has(f.id) ? 'done' : ''} ${current && current.id === f.id ? 'active' : ''}" data-id="${f.id}">
+          <span class="check">✓</span><span class="ic">${ic}</span>
+          <span class="nm">${esc(lessonName(f.name))}</span><span class="tag">${label}</span></div>`;
+      }).join('')}</div></div>`;
+  }).join('');
+  document.getElementById('chapters').innerHTML = html || '<div class="empty">Không tìm thấy bài nào</div>';
+
+  const total = flat.length, d = flat.filter(f => done.has(f.id)).length;
+  document.getElementById('progress-text').textContent = `Đã học ${d}/${total}`;
+  document.getElementById('progress-fill').style.width = total ? (d / total * 100) + '%' : 0;
+}
+
+function play(id) {
+  const f = flat.find(x => x.id === id);
+  if (!f) return;
+  current = f;
+  document.getElementById('layout').classList.add('playing');
+  document.getElementById('frame').src = `https://drive.google.com/file/d/${f.id}/preview`;
+  document.getElementById('now-title').textContent = lessonName(f.name);
+  document.getElementById('open-drive').href = `https://drive.google.com/file/d/${f.id}/view`;
+  updateDoneBtn();
+  history.replaceState(null, '', '#' + f.id);
+  render();
+  if (innerWidth <= 860) document.getElementById('player').scrollIntoView({ behavior: 'smooth' });
+}
+
+function updateDoneBtn() {
+  const b = document.getElementById('toggle-done');
+  const isDone = current && done.has(current.id);
+  b.textContent = isDone ? '↺ Bỏ đánh dấu' : '✓ Đã học';
+}
+
+function step(dir) {
+  if (!current) return;
+  const i = flat.findIndex(x => x.id === current.id) + dir;
+  if (i >= 0 && i < flat.length) play(flat[i].id);
+}
+
+document.getElementById('chapters').addEventListener('click', e => {
+  const row = e.target.closest('.lesson');
+  if (!row) return;
+  if (e.target.closest('.check')) {
+    const id = row.dataset.id;
+    done.has(id) ? done.delete(id) : done.add(id);
+    save(); updateDoneBtn(); render();
+  } else play(row.dataset.id);
+});
+document.getElementById('toggle-done').onclick = () => {
+  if (!current) return;
+  done.has(current.id) ? done.delete(current.id) : done.add(current.id);
+  save(); updateDoneBtn(); render();
+};
+document.getElementById('next').onclick = () => {
+  if (current) { done.add(current.id); save(); }
+  step(1);
+};
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('q').addEventListener('input', render);
+
+fetch('data.json').then(r => r.json()).then(d => {
+  data = d;
+  flatten(d, d.folders.length ? undefined : d.name);
+  const videos = flat.filter(f => f.mime.startsWith('video')).length;
+  document.getElementById('summary').textContent =
+    `${d.folders.length} chương · ${videos} video · ${flat.length - videos} tài liệu`;
+  document.getElementById('footer').textContent = `Cập nhật danh sách: ${d.generated}`;
+  render();
+  const hash = location.hash.slice(1);
+  if (hash) play(hash);
+}).catch(() => {
+  document.getElementById('summary').textContent = 'Không tải được data.json';
+});
+</script>
+</body>
+</html>
