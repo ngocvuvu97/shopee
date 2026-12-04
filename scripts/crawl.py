@@ -37,6 +37,37 @@ def fetch_text(fid):
                 return ""
             time.sleep(2 * (attempt + 1))
 
+TAG = re.compile(r"<[^>]+>")
+LETTER = re.compile(r"^[A-Za-z][.)]\s+")
+
+def plain(s):
+    s = re.sub(r"</p>\s*<p>|<br\s*/?>", "\n", s or "")
+    return html.unescape(TAG.sub("", s)).strip()
+
+def parse_quiz(page):
+    """Lấy quizData trong file trắc nghiệm -> dữ liệu chữ thuần (không giữ code gốc)."""
+    m = re.search(r"quizData\s*=\s*", page)
+    if not m:
+        return None
+    try:
+        data, _ = json.JSONDecoder().raw_decode(page, m.end())
+    except ValueError:
+        return None
+    questions = []
+    for q in data.get("questions", []):
+        pr = q.get("prompt", {})
+        opts = [plain(a) for a in pr.get("answers", [])]
+        expected = [chr(65 + i) for i in range(len(opts))]
+        if all(LETTER.match(o) and o[0].upper() == e for o, e in zip(opts, expected)):
+            opts = [LETTER.sub("", o) for o in opts]   # bỏ "A. " vì giao diện tự đánh chữ
+        questions.append({
+            "q": plain(pr.get("question")),
+            "options": opts,
+            "correct": [ord(c.lower()) - 97 for c in q.get("correct_response", [])],
+            "explanation": plain(pr.get("explanation")),
+        })
+    return {"pass": data.get("pass_percent") or 70, "questions": questions}
+
 def natkey(s):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
@@ -55,8 +86,13 @@ def crawl(fid, name, pool):
         else:
             files.append({"id": eid, "name": title, "mime": mm.group(1) if mm else ""})
     for f in files:
-        if f["mime"] == "text/html":   # bài đọc: lấy nội dung để hiển thị trực tiếp
-            f["html"] = fetch_text(f["id"])
+        if f["mime"] == "text/html":
+            text = fetch_text(f["id"])
+            quiz = parse_quiz(text)
+            if quiz:
+                f["quiz"] = quiz        # trắc nghiệm: hiển thị bằng giao diện của trang
+            else:
+                f["html"] = text        # bài đọc: hiển thị trong khung cách ly
     print(f"  {name}: {len(folders)} thư mục, {len(files)} file")
     children = list(pool.map(lambda f: crawl(f[0], f[1], pool), folders)) if folders else []
     return {

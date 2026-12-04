@@ -45,6 +45,45 @@
   .frame { position: relative; aspect-ratio: 16/9; background: #000; }
   .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .frame.doc { aspect-ratio: auto; height: min(78vh, 900px); background: #fff; }
+  .frame.quiz { aspect-ratio: auto; background: var(--bg); max-height: 78vh; overflow-y: auto; }
+  @media (max-width: 860px) { .frame.quiz { max-height: none; } }
+
+  /* ===== Trắc nghiệm ===== */
+  .qz { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .qz-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .qz-head b { color: var(--text); }
+  .qz-result { border-radius: 12px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; border: 1px solid var(--line); background: var(--card); }
+  .qz-result.pass { border-color: var(--done); background: color-mix(in srgb, var(--done) 10%, var(--card)); }
+  .qz-result.fail { border-color: var(--accent); background: var(--accent-soft); }
+  .qz-score { font-size: 30px; font-weight: 700; line-height: 1; }
+  .qz-result.pass .qz-score { color: var(--done); }
+  .qz-result.fail .qz-score { color: var(--accent); }
+  .qz-verdict { flex: 1; min-width: 160px; font-size: 14px; }
+  .qz-verdict strong { display: block; font-size: 16px; }
+  .qz-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .qz-card.right { border-color: var(--done); }
+  .qz-card.wrong { border-color: var(--accent); }
+  .qz-num { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; gap: 8px; }
+  .qz-num .ok { color: var(--done); }
+  .qz-num .no { color: var(--accent); }
+  .qz-q { font-weight: 600; margin: 6px 0 12px; white-space: pre-line; }
+  .qz-opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; margin-top: 8px; border: 1.5px solid var(--line); border-radius: 10px; background: transparent; font-size: 14px; }
+  .qz-opt:hover:not(:disabled) { border-color: var(--muted); background: var(--hover); }
+  .qz-opt:disabled { cursor: default; background: transparent; }
+  .qz-letter { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-weight: 600; font-size: 12px; color: var(--muted); }
+  .qz-opt.sel { border-color: var(--text); }
+  .qz-opt.sel .qz-letter { background: var(--text); border-color: var(--text); color: var(--card); }
+  .qz-opt.is-correct { border-color: var(--done); background: color-mix(in srgb, var(--done) 10%, transparent); }
+  .qz-opt.is-correct .qz-letter { background: var(--done); border-color: var(--done); color: #fff; }
+  .qz-opt.is-wrong { border-color: var(--accent); background: var(--accent-soft); }
+  .qz-opt.is-wrong .qz-letter { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .qz-opt .qz-mark { margin-left: auto; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .qz-opt.is-correct .qz-mark { color: var(--done); }
+  .qz-opt.is-wrong .qz-mark { color: var(--accent); }
+  .qz-expl { margin-top: 10px; font-size: 13px; color: var(--muted); white-space: pre-line; }
+  .qz-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .qz-foot .sub { font-size: 13px; }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
   .player-info { padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
   .player-info h2 { font-size: 16px; margin: 0; flex: 1 1 260px; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -151,7 +190,9 @@ function render() {
         <div class="chev">›</div>
       </div>
       <div class="lessons">${shown.map(f => {
-        const [ic, label] = f.html && !/trắc nghiệm|quiz/i.test(f.name) ? ['📖', 'Bài đọc'] : kind(f.mime);
+        const best = f.quiz && getBest(f.id);
+        const [ic, label] = f.quiz ? ['📝', best ? `Trắc nghiệm · ${best.right}/${best.total}` : 'Trắc nghiệm']
+          : f.html ? ['📖', 'Bài đọc'] : kind(f.mime);
         return `<div class="lesson ${done.has(f.id) ? 'done' : ''} ${current && current.id === f.id ? 'active' : ''}" data-id="${f.id}">
           <span class="check">✓</span><span class="ic">${ic}</span>
           <span class="nm">${esc(lessonName(f.name))}</span><span class="tag">${label}</span></div>`;
@@ -172,7 +213,11 @@ function play(id) {
   // Tạo iframe mới mỗi lần để sandbox áp dụng đúng
   const box = document.getElementById('frame-box');
   const frame = document.createElement('iframe');
-  if (f.html) {
+  if (f.quiz) {
+    box.classList.remove('doc');
+    box.classList.add('quiz');
+    box.replaceChildren(renderQuiz(f));
+  } else if (f.html) {
     // Bài đọc / trắc nghiệm: chạy cách ly, không truy cập được trang chính
     frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox');
     const isFullPage = /<html[\s>]/i.test(f.html);
@@ -180,20 +225,111 @@ function play(id) {
       : `<!DOCTYPE html><meta charset="utf-8"><base target="_blank"><style>
           body{font-family:system-ui,sans-serif;line-height:1.65;max-width:720px;margin:0 auto;padding:28px 22px;color:#1d1d1f;background:#fff}
           a{color:#ee4d2d}img{max-width:100%;height:auto}</style>${f.html}`;
+    box.classList.remove('quiz');
     box.classList.add('doc');
   } else {
     frame.src = `https://drive.google.com/file/d/${f.id}/preview`;
     frame.allow = 'autoplay; fullscreen';
     frame.allowFullscreen = true;
-    box.classList.remove('doc');
+    box.classList.remove('doc', 'quiz');
   }
-  box.replaceChildren(frame);
+  if (!f.quiz) box.replaceChildren(frame);
   document.getElementById('now-title').textContent = lessonName(f.name);
   document.getElementById('open-drive').href = `https://drive.google.com/file/d/${f.id}/view`;
   updateDoneBtn();
   history.replaceState(null, '', '#' + f.id);
   render();
   if (innerWidth <= 860) document.getElementById('player').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ===== Trắc nghiệm =====
+const BEST_KEY = id => 'quiz-best-' + id;
+const getBest = id => { try { return JSON.parse(localStorage.getItem(BEST_KEY(id))); } catch (e) { return null; } };
+const setBest = (id, v) => { try { localStorage.setItem(BEST_KEY(id), JSON.stringify(v)); } catch (e) {} };
+
+function renderQuiz(f) {
+  const { questions, pass } = f.quiz;
+  const answers = questions.map(() => new Set());   // lựa chọn của người học
+  let submitted = false;
+  const root = document.createElement('div');
+  root.className = 'qz';
+
+  const sameSet = (a, b) => a.size === b.length && b.every(x => a.has(x));
+  const L = i => String.fromCharCode(65 + i);
+
+  function draw() {
+    const nAnswered = answers.filter(s => s.size).length;
+    const nRight = questions.filter((q, i) => sameSet(answers[i], q.correct)).length;
+    const pct = Math.round(nRight / questions.length * 100);
+    const passed = pct >= pass;
+    const best = getBest(f.id);
+
+    let h = `<div class="qz-head"><span><b>${questions.length} câu hỏi</b> · Cần đạt ${pass}% để qua bài</span>
+      ${best ? `<span>Điểm cao nhất: <b>${best.right}/${best.total}</b></span>` : ''}</div>`;
+
+    if (submitted) {
+      h += `<div class="qz-result ${passed ? 'pass' : 'fail'}">
+        <div class="qz-score">${nRight}/${questions.length}</div>
+        <div class="qz-verdict"><strong>${passed ? '🎉 Đạt yêu cầu' : 'Chưa đạt'}</strong>
+          Đúng ${nRight} câu, sai ${questions.length - nRight} câu · ${pct}% (cần ${pass}%)</div>
+        <button data-act="retry">↺ Làm lại</button></div>`;
+    }
+
+    questions.forEach((q, qi) => {
+      const multi = q.correct.length > 1;
+      const right = sameSet(answers[qi], q.correct);
+      h += `<div class="qz-card ${submitted ? (right ? 'right' : 'wrong') : ''}">
+        <div class="qz-num"><span>Câu ${qi + 1}/${questions.length}${multi ? ' · chọn nhiều đáp án' : ''}</span>
+          ${submitted ? `<span class="${right ? 'ok' : 'no'}">${right ? '✓ Đúng' : '✗ Sai'}</span>` : ''}</div>
+        <div class="qz-q">${esc(q.q)}</div>`;
+      q.options.forEach((opt, oi) => {
+        const sel = answers[qi].has(oi), isC = q.correct.includes(oi);
+        let cls = '', mark = '';
+        if (submitted) {
+          if (isC) { cls = 'is-correct'; mark = sel ? 'Bạn chọn · Đúng' : 'Đáp án đúng'; }
+          else if (sel) { cls = 'is-wrong'; mark = 'Bạn chọn · Sai'; }
+        } else if (sel) cls = 'sel';
+        h += `<button class="qz-opt ${cls}" data-q="${qi}" data-o="${oi}" ${submitted ? 'disabled' : ''}>
+          <span class="qz-letter">${L(oi)}</span><span>${esc(opt)}</span>${mark ? `<span class="qz-mark">${mark}</span>` : ''}</button>`;
+      });
+      if (submitted && q.explanation) h += `<div class="qz-expl">💡 ${esc(q.explanation)}</div>`;
+      h += `</div>`;
+    });
+
+    if (!submitted) {
+      h += `<div class="qz-foot"><span class="sub">Đã trả lời ${nAnswered}/${questions.length}</span>
+        <button class="btn-primary" data-act="submit" ${nAnswered < questions.length ? 'disabled' : ''}>Nộp bài</button></div>`;
+    }
+    root.innerHTML = h;
+  }
+
+  root.addEventListener('click', e => {
+    const opt = e.target.closest('.qz-opt');
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (opt && !submitted) {
+      const qi = +opt.dataset.q, oi = +opt.dataset.o, s = answers[qi];
+      if (questions[qi].correct.length > 1) s.has(oi) ? s.delete(oi) : s.add(oi);
+      else { s.clear(); s.add(oi); }
+      draw();
+    } else if (act === 'submit') {
+      submitted = true;
+      const nRight = questions.filter((q, i) => sameSet(answers[i], q.correct)).length;
+      const best = getBest(f.id);
+      if (!best || nRight > best.right) setBest(f.id, { right: nRight, total: questions.length });
+      if (nRight / questions.length * 100 >= pass) { done.add(f.id); save(); updateDoneBtn(); render(); }
+      draw();
+      root.parentNode.scrollTop = 0;
+      if (innerWidth <= 860) root.scrollIntoView({ behavior: 'smooth' });
+    } else if (act === 'retry') {
+      submitted = false;
+      answers.forEach(s => s.clear());
+      draw();
+      root.parentNode.scrollTop = 0;
+    }
+  });
+
+  draw();
+  return root;
 }
 
 function updateDoneBtn() {
@@ -228,6 +364,10 @@ document.getElementById('next').onclick = () => {
 };
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('q').addEventListener('input', render);
+window.addEventListener('hashchange', () => {
+  const id = location.hash.slice(1);
+  if (data && id && (!current || current.id !== id)) play(id);
+});
 
 fetch('data.json').then(r => r.json()).then(d => {
   data = d;
